@@ -16,7 +16,7 @@ Use **Question image (optional)** to attach a JPG, PNG, or WebP file up to 12 MB
 
 Players can join while the lobby is open. A room supports up to 60 participants and its code expires after four hours. Use **Resume room** in the same tab after a refresh.
 
-In **Idea Board**, create a board and use **Share board** to invite contributors. The creator can pause posting and remove any post. Contributors can remove their own posts from the browser where they published them.
+In **Idea Board**, create a board and use **Share board** to invite contributors. Use **New post** to add a separate card or **Reply** to add a card beneath an existing post. The creator can pause posting and remove any post. Contributors can remove their own posts from the browser where they published them.
 
 ## Deployment
 

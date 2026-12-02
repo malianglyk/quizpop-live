@@ -12,7 +12,7 @@ const siteOrigins = new Set([
 ]);
 const boardIdPattern = "[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}";
 const boardIdRegex = new RegExp(`^${boardIdPattern}$`);
-const boardPath = new RegExp(`^/api/boards/(${boardIdPattern})(?:/(posting|posts)(?:/(${boardIdPattern})(/image)?)?)?$`);
+const boardPath = new RegExp(`^/api/boards/(${boardIdPattern})(?:/(posting|posts)(?:/(${boardIdPattern})(?:/(image|replies))?)?)?$`);
 const boardColors = new Set(["yellow", "mint", "lilac", "peach", "white"]);
 const maxBoardImageLength = 23 + 4 * Math.ceil((96 * 1024) / 3);
 
@@ -351,15 +351,21 @@ async function readBoard(db, id, key) {
   if (!board) throw new ApiError(404, "That board couldn’t be found. Check the share link.");
   const owner = board.owner_key === key;
   const posts = await list(db, `
-    SELECT id, title, note, author, link, color, created_at, image IS NOT NULL AS has_image,
+    SELECT id, parent_id, title, note, author, link, color, created_at, image IS NOT NULL AS has_image,
            author_key = ? AS own_post
     FROM idea_posts WHERE board_id = ? ORDER BY created_at DESC, id DESC
   `, key, id);
+  const threads = new Map();
+  const replies = [];
+  for (const { parent_id, own_post, has_image, ...post } of posts) {
+    const card = { ...post, hasImage: Boolean(has_image), canDelete: owner || Boolean(own_post) };
+    if (parent_id) replies.push({ parentId: parent_id, card });
+    else threads.set(card.id, { ...card, replies: [] });
+  }
+  for (const { parentId, card } of replies.reverse()) threads.get(parentId)?.replies.push(card);
   return {
     id, title: board.title, description: board.description, locked: Boolean(board.locked), owner,
-    posts: posts.map(({ own_post, has_image, ...post }) => ({
-      ...post, hasImage: Boolean(has_image), canDelete: owner || Boolean(own_post)
-    }))
+    posts: [...threads.values()]
   };
 }
 
@@ -387,7 +393,7 @@ function postLink(value) {
   return url.href;
 }
 
-async function createPost(db, board, key, data) {
+async function createPost(db, board, key, data, parent = null) {
   const id = data.id;
   const color = data.color;
   const image = data.image ?? null;
@@ -402,15 +408,21 @@ async function createPost(db, board, key, data) {
   const author = textField(data.author ?? "", 40, false);
   const link = postLink(data.link);
   const saved = await change(db, `
-    INSERT INTO idea_posts (board_id, id, author_key, title, note, author, link, color, image, created_at)
-    SELECT id, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM idea_boards WHERE id = ? AND locked = 0
+    INSERT INTO idea_posts (board_id, id, author_key, title, note, author, link, color, image, created_at, parent_id)
+    SELECT id, ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10 FROM idea_boards WHERE id = ?11 AND locked = 0
       AND (SELECT COUNT(*) FROM idea_posts WHERE board_id = idea_boards.id) < 120
+      AND (?10 IS NULL OR EXISTS (
+        SELECT 1 FROM idea_posts WHERE board_id = idea_boards.id AND id = ?10 AND parent_id IS NULL
+      ))
     ON CONFLICT(board_id, id) DO NOTHING
-  `, id, key, title, note, author, link, color, image, Date.now(), board);
+  `, id, key, title, note, author, link, color, image, Date.now(), parent, board);
   if (saved || await select(db, "SELECT id FROM idea_posts WHERE board_id = ? AND id = ? AND author_key = ?", board, id, key)) return { id };
   const current = await select(db, "SELECT locked FROM idea_boards WHERE id = ?", board);
   if (!current) throw new ApiError(404, "That board couldn’t be found. Check the share link.");
   if (current.locked) throw new ApiError(409, "The board owner paused posting.");
+  if (parent && !await select(db, "SELECT id FROM idea_posts WHERE board_id = ? AND id = ? AND parent_id IS NULL", board, parent)) {
+    throw new ApiError(404, "That post is no longer available for replies.");
+  }
   throw new ApiError(409, "This board is full. Ask the board owner to remove an older post.");
 }
 
@@ -421,8 +433,8 @@ async function routeBoard(request, db, path) {
   }
   const match = boardPath.exec(path);
   if (!match) throw new ApiError(404, "That board couldn’t be found. Check the share link.");
-  const [, id, action, post, image] = match;
-  if (request.method === "GET" && action === "posts" && image) {
+  const [, id, action, post, subaction] = match;
+  if (request.method === "GET" && action === "posts" && subaction === "image") {
     const attachment = await select(db, "SELECT image FROM idea_posts WHERE board_id = ? AND id = ?", id, post);
     if (!attachment?.image) throw new ApiError(404, "This post has no image.");
     const bytes = Uint8Array.from(atob(attachment.image.slice(23)), char => char.charCodeAt(0));
@@ -433,10 +445,10 @@ async function routeBoard(request, db, path) {
     return readBoard(db, id, key);
   }
   const key = await getKey(request, "Open this board in your browser to make changes.");
-  if (action === "posts" && !post && request.method === "POST") {
-    return createPost(db, id, key, await readJson(request, maxBoardImageLength + 16_384, "post"));
+  if (action === "posts" && (!post || subaction === "replies") && request.method === "POST") {
+    return createPost(db, id, key, await readJson(request, maxBoardImageLength + 16_384, "post"), post ?? null);
   }
-  if (action === "posts" && post && !image && request.method === "DELETE") {
+  if (action === "posts" && post && !subaction && request.method === "DELETE") {
     const removed = await change(db, `
       DELETE FROM idea_posts WHERE board_id = ? AND id = ?
       AND (author_key = ? OR EXISTS (SELECT 1 FROM idea_boards WHERE id = ? AND owner_key = ?))

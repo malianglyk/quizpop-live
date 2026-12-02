@@ -16,7 +16,7 @@ let postSignature = "";
 let pollTimer;
 let readNumber = 0;
 let deletingPost;
-let pendingPostId;
+let pendingPost;
 
 function readStore(key) {
   try { return localStorage.getItem(key); } catch { return null; }
@@ -102,10 +102,13 @@ function showStart() {
   get("board-start").hidden = false;
 }
 
-function postCard(post) {
+function postCard(post, isReply = false) {
   const card = node("article", "", "post-card");
   card.dataset.color = post.color;
-  card.append(node("h2", post.title));
+  const heading = node(isReply ? "h3" : "h2", post.title);
+  heading.id = `post-${post.id}`;
+  heading.tabIndex = -1;
+  card.append(heading);
   if (post.note) card.append(node("p", post.note));
   if (post.hasImage) {
     const image = node("img");
@@ -132,10 +135,14 @@ function postCard(post) {
   if (post.canDelete) {
     const remove = node("button", "Delete", "board-text-button");
     remove.type = "button";
-    remove.setAttribute("aria-label", `Delete ${post.title}`);
+    remove.setAttribute("aria-label", `Delete ${isReply ? "reply" : "post"} ${post.title}`);
     remove.addEventListener("click", () => {
       deletingPost = post.id;
-      get("delete-description").textContent = `Remove “${post.title}” from this board?`;
+      const item = isReply ? "reply" : "post";
+      const followup = post.replies?.length ? " Its replies will become separate posts on the board." : "";
+      get("delete-title").textContent = `Delete ${item}?`;
+      get("delete-post").textContent = `Delete ${item}`;
+      get("delete-description").textContent = `Remove “${post.title}” from this board?${followup}`;
       message("delete-error");
       get("delete-dialog").showModal();
     });
@@ -143,6 +150,30 @@ function postCard(post) {
   }
   card.append(footer);
   return card;
+}
+
+function postThread(post, locked) {
+  const thread = node("section", "", "post-thread");
+  thread.setAttribute("aria-labelledby", `post-${post.id}`);
+  thread.append(postCard(post));
+  if (post.replies?.length) {
+    const replies = node("ol", "", "post-replies");
+    replies.setAttribute("aria-label", "Replies");
+    for (const reply of post.replies) {
+      const item = node("li");
+      item.append(postCard(reply, true));
+      replies.append(item);
+    }
+    thread.append(replies);
+  }
+  if (!locked && post.replies) {
+    const reply = node("button", "Reply", "reply-button");
+    reply.type = "button";
+    reply.setAttribute("aria-label", `Reply to ${post.title}`);
+    reply.addEventListener("click", () => openComposer(post));
+    thread.append(reply);
+  }
+  return thread;
 }
 
 function showBoard(data) {
@@ -161,9 +192,9 @@ function showBoard(data) {
   get("share-access").textContent = data.locked ? "Anyone with the link can view this board." : "Anyone with the link can view and post to this board.";
   get("post-count").textContent = `${data.posts.length} ${data.posts.length === 1 ? "post" : "posts"}`;
   message("empty-board", data.posts.length ? "" : data.locked ? "There are no posts on this board yet." : "Be the first to post an idea, link, or image.");
-  const signature = JSON.stringify(data.posts);
+  const signature = JSON.stringify([data.locked, data.posts]);
   if (signature !== postSignature) {
-    get("board-posts").replaceChildren(...data.posts.map(postCard));
+    get("board-posts").replaceChildren(...data.posts.map(post => postThread(post, data.locked)));
     postSignature = signature;
   }
 }
@@ -242,13 +273,18 @@ get("open-board").addEventListener("submit", event => {
   location.assign(boardUrl(id));
 });
 
-get("new-post").addEventListener("click", () => {
+function openComposer(parent = null) {
   get("create-post").reset();
-  pendingPostId = crypto.randomUUID();
+  pendingPost = { id: crypto.randomUUID(), parentId: parent?.id };
+  get("post-title").textContent = parent ? "New reply" : "New post";
+  get("publish-post").textContent = parent ? "Publish reply" : "Publish post";
+  message("reply-context", parent ? `Replying to “${parent.title}”` : "");
   message("post-error");
   get("post-dialog").showModal();
   get("post-name").focus();
-});
+}
+
+get("new-post").addEventListener("click", () => openComposer());
 
 get("create-post").addEventListener("submit", async event => {
   event.preventDefault();
@@ -260,9 +296,12 @@ get("create-post").addEventListener("submit", async event => {
   message("post-error");
   try {
     fields.image = await compressImage(fields.image);
-    await request(`${boardPath}/posts`, { method: "POST", data: { ...fields, id: pendingPostId } });
+    const { id, parentId } = pendingPost;
+    const target = parentId ? `${boardPath}/posts/${parentId}/replies` : `${boardPath}/posts`;
+    await request(target, { method: "POST", data: { ...fields, id } });
     dialog.close();
     await refreshBoard();
+    get(`post-${id}`)?.focus();
   } catch (error) {
     message("post-error", error.message);
   } finally {
