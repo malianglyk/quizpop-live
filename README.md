@@ -1,10 +1,10 @@
-# QuizPop
+# Classroom Commons
 
-Host a live quiz, join by room code, or play a practice round on your own.
+Use QuizPop to host or join a live quiz, or practice on your own. Use Idea Board to collect notes, links, and images on a shared board.
 
 ## Run locally
 
-With Node.js 24 installed, run `node dev.mjs` from this directory and open [QuizPop on localhost](http://127.0.0.1:4173/). The local server uses an in-memory database and resets rooms when it restarts. You can also open `dist/index.html` directly for solo quizzes and the quiz builder.
+With Node.js 24 installed, run `node dev.mjs` from this directory and open [Classroom Commons on localhost](http://127.0.0.1:4173/). The local server uses an in-memory database and resets rooms and boards when it restarts. You can also open `dist/quiz.html` directly for solo quizzes and the quiz builder.
 
 1. In one tab, choose **Host a quiz**, select a quiz, and create a room.
 2. In a second tab, choose **Join a quiz** and enter the six-digit code and a nickname.
@@ -16,9 +16,11 @@ Use **Question image (optional)** to attach a JPG, PNG, or WebP file up to 12 MB
 
 Players can join while the lobby is open. A room supports up to 60 participants and its code expires after four hours. Use **Resume room** in the same tab after a refresh.
 
+In **Idea Board**, create a board and use **Share board** to invite contributors. The creator can pause posting and remove any post. Contributors can remove their own posts from the browser where they published them.
+
 ## Deployment
 
-GitHub Pages serves the static files in `dist/`. A separate Cloudflare Worker with a D1 database runs the room API. The GitHub Pages origin is allowed in `room-service/worker.mjs`, and the API URL is set in the `quizpop-room-api` meta tag in `dist/index.html`.
+GitHub Pages serves the static files in `dist/`. A separate Cloudflare Worker with a D1 database serves the quiz rooms and shared boards. The frontend origins are allowed in `room-service/worker.mjs`. The API URL is set in the `quizpop-room-api` meta tag in `dist/quiz.html` and the `commons-board-api` meta tag in `dist/board.html`.
 
 To deploy the room service, apply the SQL migration in `room-service/drizzle/` to D1, bind the database as `DB`, and deploy `room-service/worker.mjs`. Run `node room-service/build.mjs` to produce the Worker entrypoint used by Sites.
 

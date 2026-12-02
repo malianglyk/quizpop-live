@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <meta name="commons-board-api" content="https://quizpop-rooms.buddingbeaver1.chatgpt.site">
+  <meta name="description" content="Share notes, images, and links on a board with your class.">
+  <title>Idea Board | Classroom Commons</title>
+  <link rel="stylesheet" href="commons.css">
+  <script src="board.js" defer></script>
+</head>
+<body class="commons-page board-page">
+  <header class="commons-header">
+    <div class="commons-wrap commons-header-inner">
+      <a class="commons-brand" href="index.html"><span class="commons-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Classroom Commons</a>
+      <nav class="commons-nav" aria-label="Classroom Commons">
+        <a href="index.html">Home</a><a href="quiz.html">QuizPop</a><a href="board.html" aria-current="page">Idea Board</a>
+      </nav>
+    </div>
+  </header>
+  <main class="commons-wrap board-content">
+    <p id="board-status" class="board-status" role="status" hidden></p>
+    <section id="board-start" aria-labelledby="start-title" hidden>
+      <div class="board-intro">
+        <h1 id="start-title">Idea Board</h1>
+        <p>Collect ideas, answers, and resources in one place.</p>
+      </div>
+      <div class="board-start-grid">
+        <form id="create-board" class="board-panel">
+          <h2>Create a board</h2>
+          <label for="board-name">Board name</label>
+          <input id="board-name" name="title" maxlength="80" placeholder="e.g. Science fair ideas" required>
+          <label for="board-prompt">Prompt <small>(optional)</small></label>
+          <textarea id="board-prompt" name="description" rows="3" maxlength="350" placeholder="What should people share?"></textarea>
+          <p class="form-error" id="create-error" role="alert" hidden></p>
+          <button class="commons-button" type="submit">Create board</button>
+        </form>
+        <div class="board-panel board-join-panel">
+          <form id="open-board">
+            <h2>Open a shared board</h2>
+            <label for="board-link">Board link</label>
+            <input id="board-link" name="link" type="url" placeholder="Paste a board link" required>
+            <p class="form-error" id="open-error" role="alert" hidden></p>
+            <button class="commons-button commons-button-outline" type="submit">Open board</button>
+          </form>
+          <section id="recent-boards" class="recent-boards" hidden>
+            <h2>Recent boards</h2>
+            <ul id="recent-list"></ul>
+          </section>
+        </div>
+      </div>
+    </section>
+    <section id="board-view" aria-labelledby="active-title" hidden>
+      <div class="active-head">
+        <div>
+          <a href="board.html" class="board-back">Idea Board</a>
+          <h1 id="active-title" tabindex="-1"></h1>
+          <p id="active-description" hidden></p>
+        </div>
+        <div class="board-actions">
+          <button id="share-board" type="button" class="commons-button commons-button-outline">Share board</button>
+          <button id="new-post" type="button" class="commons-button">Add a post</button>
+        </div>
+      </div>
+      <div class="board-toolbar">
+        <p id="post-count"></p>
+        <p id="board-access"></p>
+        <button id="toggle-posting" class="board-text-button" type="button" hidden></button>
+      </div>
+      <p id="empty-board" class="board-empty" hidden></p>
+      <div id="board-posts" class="post-grid"></div>
+    </section>
+  </main>
+
+  <dialog id="post-dialog" class="commons-dialog" aria-labelledby="post-title">
+    <form id="create-post" class="dialog-form">
+      <div class="dialog-heading"><h2 id="post-title">Add a post</h2><button class="close-dialog" type="button" data-close aria-label="Close">×</button></div>
+      <label for="post-name">Title</label>
+      <input id="post-name" name="title" maxlength="100" required>
+      <label for="post-note">Note <small>(optional)</small></label>
+      <textarea id="post-note" name="note" rows="3" maxlength="1600"></textarea>
+      <label for="post-link">Link <small>(optional)</small></label>
+      <input id="post-link" name="link" type="url" maxlength="800" placeholder="https://">
+      <label for="post-image">Image <small>(optional)</small></label>
+      <input id="post-image" name="image" type="file" accept="image/jpeg,image/png,image/webp">
+      <div class="post-fields">
+        <div><label for="post-author">Your name <small>(optional)</small></label><input id="post-author" name="author" maxlength="40"></div>
+        <div><label for="post-color">Card color</label><select id="post-color" name="color"><option value="yellow">Yellow</option><option value="mint">Mint</option><option value="lilac">Lilac</option><option value="peach">Peach</option><option value="white">White</option></select></div>
+      </div>
+      <p id="post-error" class="form-error" role="alert" hidden></p>
+      <div class="dialog-actions"><button type="button" class="commons-button commons-button-outline" data-close>Cancel</button><button type="submit" class="commons-button">Publish post</button></div>
+    </form>
+  </dialog>
+  <dialog id="share-dialog" class="commons-dialog" aria-labelledby="share-title">
+    <div class="dialog-form">
+      <div class="dialog-heading"><h2 id="share-title">Share board</h2><button class="close-dialog" type="button" data-close aria-label="Close">×</button></div>
+      <p id="share-access"></p>
+      <label for="share-url">Board link</label>
+      <input id="share-url" type="url" readonly>
+      <p id="share-message" role="status" hidden></p>
+      <div class="dialog-actions"><button id="copy-link" class="commons-button" type="button">Copy link</button></div>
+    </div>
+  </dialog>
+  <dialog id="delete-dialog" class="commons-dialog" aria-labelledby="delete-title">
+    <div class="dialog-form">
+      <div class="dialog-heading"><h2 id="delete-title">Delete post?</h2><button class="close-dialog" type="button" data-close aria-label="Close">×</button></div>
+      <p id="delete-description"></p>
+      <p id="delete-error" class="form-error" role="alert" hidden></p>
+      <div class="dialog-actions"><button type="button" class="commons-button commons-button-outline" data-close>Cancel</button><button id="delete-post" class="commons-button commons-button-danger" type="button">Delete post</button></div>
+    </div>
+  </dialog>
+  <noscript><p class="commons-wrap">Enable JavaScript to create or open a shared board.</p></noscript>
+</body>
+</html>

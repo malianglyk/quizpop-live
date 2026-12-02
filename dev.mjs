@@ -38,6 +38,14 @@ const DB = {
 
 const port = Number(process.env.QUIZPOP_PORT ?? 4173);
 const url = `http://127.0.0.1:${port}`;
+const staticFiles = new Map([
+  ["/", ["index.html", "text/html"]],
+  ["/index.html", ["index.html", "text/html"]],
+  ["/quiz.html", ["quiz.html", "text/html"]],
+  ["/board.html", ["board.html", "text/html"]],
+  ["/board.js", ["board.js", "text/javascript"]],
+  ["/commons.css", ["commons.css", "text/css"]]
+]);
 const server = createServer(async (request, response) => {
   try {
     const target = new URL(request.url, url);
@@ -52,15 +60,17 @@ const server = createServer(async (request, response) => {
       response.writeHead(result.status, Object.fromEntries(result.headers));
       if (result.body) Readable.fromWeb(result.body).pipe(response);
       else response.end();
-    } else if (target.pathname === "/" || target.pathname === "/index.html") {
-      response.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
-      createReadStream(new URL("./dist/index.html", import.meta.url)).pipe(response);
     } else {
-      response.writeHead(404).end();
+      const file = staticFiles.get(target.pathname);
+      if (!file) return response.writeHead(404).end();
+      const [name, type] = file;
+      response.writeHead(200, { "Content-Type": `${type}; charset=utf-8`, "Cache-Control": "no-store" });
+      if (request.method === "HEAD") response.end();
+      else createReadStream(new URL(`./dist/${name}`, import.meta.url)).pipe(response);
     }
   } catch (error) {
     console.error(error);
     response.writeHead(500).end();
   }
 });
-server.listen(port, "127.0.0.1", () => console.log(`QuizPop is running at ${url}`));
+server.listen(port, "127.0.0.1", () => console.log(`Classroom Commons is running at ${url}`));

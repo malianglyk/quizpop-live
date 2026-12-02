@@ -6,7 +6,15 @@ const maxImageLength = 23 + 4 * Math.ceil((64 * 1024) / 3);
 const imagePattern = /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]*={0,2}$/;
 const minQuestionSeconds = 5;
 const maxQuestionSeconds = 300;
-const pagesOrigin = "https://malianglyk.github.io";
+const siteOrigins = new Set([
+  "https://malianglyk.github.io",
+  "https://quizpop-classroom.buddingbeaver1.chatgpt.site"
+]);
+const boardIdPattern = "[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}";
+const boardIdRegex = new RegExp(`^${boardIdPattern}$`);
+const boardPath = new RegExp(`^/api/boards/(${boardIdPattern})(?:/(posting|posts)(?:/(${boardIdPattern})(/image)?)?)?$`);
+const boardColors = new Set(["yellow", "mint", "lilac", "peach", "white"]);
+const maxBoardImageLength = 23 + 4 * Math.ceil((96 * 1024) / 3);
 
 class ApiError extends Error {
   constructor(status, message) {
@@ -29,9 +37,9 @@ async function change(db, sql, ...values) {
   return meta.changes;
 }
 
-async function readJson(request, limit = maxBodyBytes) {
+async function readJson(request, limit = maxBodyBytes, subject = "room") {
   const reader = request.body?.getReader();
-  if (!reader) throw new ApiError(400, "Send the room details.");
+  if (!reader) throw new ApiError(400, `Send the ${subject} details.`);
   const decoder = new TextDecoder();
   let bytes = 0;
   let text = "";
@@ -55,13 +63,13 @@ async function readJson(request, limit = maxBodyBytes) {
     if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error();
     return data;
   } catch {
-    throw new ApiError(400, "Send valid room details.");
+    throw new ApiError(400, `Send valid ${subject} details.`);
   }
 }
 
-async function getKey(request) {
+async function getKey(request, missing = "Open this room from the browser tab you used to join or host.") {
   const token = /^Bearer ([a-f0-9]{64})$/.exec(request.headers.get("Authorization") || "")?.[1];
-  if (!token) throw new ApiError(401, "Open this room from the browser tab you used to join or host.");
+  if (!token) throw new ApiError(401, missing);
   const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
   return Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, "0")).join("");
 }
@@ -338,7 +346,118 @@ async function submitAnswer(db, room, key, data, receivedAt) {
   return { accepted: true };
 }
 
+async function readBoard(db, id, key) {
+  const board = await select(db, "SELECT id, title, description, locked, owner_key FROM idea_boards WHERE id = ?", id);
+  if (!board) throw new ApiError(404, "That board couldn’t be found. Check the share link.");
+  const owner = board.owner_key === key;
+  const posts = await list(db, `
+    SELECT id, title, note, author, link, color, created_at, image IS NOT NULL AS has_image,
+           author_key = ? AS own_post
+    FROM idea_posts WHERE board_id = ? ORDER BY created_at DESC, id DESC
+  `, key, id);
+  return {
+    id, title: board.title, description: board.description, locked: Boolean(board.locked), owner,
+    posts: posts.map(({ own_post, has_image, ...post }) => ({
+      ...post, hasImage: Boolean(has_image), canDelete: owner || Boolean(own_post)
+    }))
+  };
+}
+
+async function createBoard(db, key, data) {
+  const id = data.id;
+  if (typeof id !== "string" || !boardIdRegex.test(id)) throw new ApiError(400, "Create the board again.");
+  const title = textField(data.title, 80);
+  const description = textField(data.description ?? "", 350, false);
+  const saved = await change(db, `
+    INSERT INTO idea_boards (id, owner_key, title, description)
+    SELECT ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM idea_boards WHERE owner_key = ?) < 40
+    ON CONFLICT(id) DO NOTHING
+  `, id, key, title, description, key);
+  if (saved || await select(db, "SELECT id FROM idea_boards WHERE id = ? AND owner_key = ?", id, key)) return { id };
+  throw new ApiError(409, "Couldn’t create this board. A browser can create up to 40 boards.");
+}
+
+function postLink(value) {
+  const link = textField(value ?? "", 800, false);
+  if (!link) return "";
+  const url = URL.parse(link);
+  if (!url || !["http:", "https:"].includes(url.protocol) || url.username || url.password || url.href.length > 800) {
+    throw new ApiError(400, "Enter a link that starts with https:// or http://.");
+  }
+  return url.href;
+}
+
+async function createPost(db, board, key, data) {
+  const id = data.id;
+  const color = data.color;
+  const image = data.image ?? null;
+  if (typeof id !== "string" || !boardIdRegex.test(id) || !boardColors.has(color)) {
+    throw new ApiError(400, "Check the post details and try again.");
+  }
+  if (image !== null && (typeof image !== "string" || image.length > maxBoardImageLength || !imagePattern.test(image))) {
+    throw new ApiError(400, "Choose a smaller image and try again.");
+  }
+  const title = textField(data.title, 100);
+  const note = textField(data.note ?? "", 1600, false);
+  const author = textField(data.author ?? "", 40, false);
+  const link = postLink(data.link);
+  const saved = await change(db, `
+    INSERT INTO idea_posts (board_id, id, author_key, title, note, author, link, color, image, created_at)
+    SELECT id, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM idea_boards WHERE id = ? AND locked = 0
+      AND (SELECT COUNT(*) FROM idea_posts WHERE board_id = idea_boards.id) < 120
+    ON CONFLICT(board_id, id) DO NOTHING
+  `, id, key, title, note, author, link, color, image, Date.now(), board);
+  if (saved || await select(db, "SELECT id FROM idea_posts WHERE board_id = ? AND id = ? AND author_key = ?", board, id, key)) return { id };
+  const current = await select(db, "SELECT locked FROM idea_boards WHERE id = ?", board);
+  if (!current) throw new ApiError(404, "That board couldn’t be found. Check the share link.");
+  if (current.locked) throw new ApiError(409, "The board owner paused posting.");
+  throw new ApiError(409, "This board is full. Ask the board owner to remove an older post.");
+}
+
+async function routeBoard(request, db, path) {
+  if (path === "/api/boards" && request.method === "POST") {
+    const key = await getKey(request, "Open the Idea Board to create a board.");
+    return createBoard(db, key, await readJson(request, maxBodyBytes, "board"));
+  }
+  const match = boardPath.exec(path);
+  if (!match) throw new ApiError(404, "That board couldn’t be found. Check the share link.");
+  const [, id, action, post, image] = match;
+  if (request.method === "GET" && action === "posts" && image) {
+    const attachment = await select(db, "SELECT image FROM idea_posts WHERE board_id = ? AND id = ?", id, post);
+    if (!attachment?.image) throw new ApiError(404, "This post has no image.");
+    const bytes = Uint8Array.from(atob(attachment.image.slice(23)), char => char.charCodeAt(0));
+    return new Response(bytes, { headers: { "Content-Type": "image/jpeg", "X-Content-Type-Options": "nosniff" } });
+  }
+  if (request.method === "GET" && !action) {
+    const key = request.headers.has("Authorization") ? await getKey(request, "Refresh the board and try again.") : null;
+    return readBoard(db, id, key);
+  }
+  const key = await getKey(request, "Open this board in your browser to make changes.");
+  if (action === "posts" && !post && request.method === "POST") {
+    return createPost(db, id, key, await readJson(request, maxBoardImageLength + 16_384, "post"));
+  }
+  if (action === "posts" && post && !image && request.method === "DELETE") {
+    const removed = await change(db, `
+      DELETE FROM idea_posts WHERE board_id = ? AND id = ?
+      AND (author_key = ? OR EXISTS (SELECT 1 FROM idea_boards WHERE id = ? AND owner_key = ?))
+    `, id, post, key, id, key);
+    if (!removed && await select(db, "SELECT id FROM idea_posts WHERE board_id = ? AND id = ?", id, post)) {
+      throw new ApiError(403, "Only the post author or board owner can delete this post.");
+    }
+    return { ok: true };
+  }
+  if (action === "posting" && !post && request.method === "POST") {
+    const data = await readJson(request, maxBodyBytes, "board");
+    if (typeof data.locked !== "boolean") throw new ApiError(400, "Choose whether the board is open for posting.");
+    const changed = await change(db, "UPDATE idea_boards SET locked = ? WHERE id = ? AND owner_key = ?", Number(data.locked), id, key);
+    if (!changed) throw new ApiError(403, "Only the board owner can change who can post.");
+    return { ok: true };
+  }
+  throw new ApiError(404, "This board action is unavailable.");
+}
+
 async function route(request, db, path, receivedAt) {
+  if (path === "/api/boards" || path.startsWith("/api/boards/")) return routeBoard(request, db, path);
   if (path === "/api/health" && request.method === "GET") {
     await select(db, "SELECT code FROM rooms LIMIT 1");
     return { ok: true };
@@ -380,23 +499,27 @@ export default {
     const url = new URL(request.url);
     const origin = request.headers.get("Origin");
     const headers = new Headers({ "Cache-Control": "no-store", "Vary": "Origin" });
-    if (origin && origin !== pagesOrigin && origin !== url.origin) {
-      return Response.json({ error: "Open QuizPop to join a room." }, { status: 403, headers });
+    if (origin && origin !== url.origin && !siteOrigins.has(origin)) {
+      return Response.json({ error: "Open Classroom Commons to use this service." }, { status: 403, headers });
     }
     if (origin) headers.set("Access-Control-Allow-Origin", origin);
     if (request.method === "OPTIONS") {
-      headers.set("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+      headers.set("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS");
       headers.set("Access-Control-Allow-Headers", "Authorization, Content-Type");
       headers.set("Access-Control-Max-Age", "3600");
       return new Response(null, { status: 204, headers });
     }
     try {
       const body = await route(request, env.DB, url.pathname, receivedAt);
+      if (body instanceof Response) {
+        for (const [name, value] of headers) body.headers.set(name, value);
+        return body;
+      }
       return Response.json(body, { headers });
     } catch (error) {
       if (error instanceof ApiError) return Response.json({ error: error.message }, { status: error.status, headers });
-      console.error(JSON.stringify({ message: "QuizPop room request failed", error: error.message }));
-      return Response.json({ error: "The room service is temporarily unavailable. Try again." }, { status: 500, headers });
+      console.error(JSON.stringify({ message: "Classroom Commons API request failed", error: error.message }));
+      return Response.json({ error: "The service is temporarily unavailable. Try again." }, { status: 500, headers });
     }
   }
 };
