@@ -355,6 +355,34 @@
     .room-status { margin-top: 12px; color: var(--muted); min-height: 1.5em; line-height: 1.5; }
     .room-status:empty { display: none; }
 
+    .library-selection { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; }
+    #library-selected { color: var(--muted); margin-right: auto; }
+    .library-results { list-style: none; padding: 0; display: grid; gap: 10px; margin-top: 14px; }
+    .library-record summary { cursor: pointer; font-weight: 760; overflow-wrap: anywhere; }
+    .library-record li + li { margin-top: 4px; }
+    .library-record p { overflow-wrap: anywhere; }
+    .library-record-footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-top: 10px; color: var(--muted); font-size: .9rem; }
+    .library-record-footer label { display: inline-flex; align-items: center; gap: 6px; color: var(--ink); cursor: pointer; }
+    .library-record-footer input { accent-color: var(--purple); }
+    .library-pages { margin-top: 18px; }
+    .site-nav .button[aria-current="page"] { color: var(--purple-dark); background: #eee8ff; }
+    .bank-search { display: grid; grid-template-columns: minmax(145px, .85fr) minmax(0, 1.3fr) auto; align-items: end; gap: 10px; }
+    .bank-source { color: var(--muted); margin-top: 8px; font-size: .86rem; }
+    .bank-source a { color: var(--purple-dark); }
+    .quiz-collections { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(285px, 100%), 1fr)); gap: 14px; margin-block: 14px; }
+    .collection-card { display: flex; flex-direction: column; justify-content: space-between; gap: 16px; padding: clamp(17px, 3vw, 24px); }
+    .collection-card h2 { margin: 6px 0 5px; font-size: clamp(1.12rem, 3vw, 1.45rem); overflow-wrap: anywhere; }
+    .collection-card p, .collection-kind { color: var(--muted); font-size: .9rem; }
+    .collection-kind { color: var(--purple-dark); font-weight: 740; }
+    .collection-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    @media (max-width: 620px) {
+      .topbar-inner { flex-wrap: wrap; gap: 6px; padding-block: 10px; }
+      .topbar .site-nav { width: 100%; flex-wrap: wrap; gap: 4px; }
+      .site-nav .button { padding-inline: 8px; min-height: 40px; font-size: .86rem; }
+      .bank-search { grid-template-columns: minmax(0, 1fr) auto; }
+      .bank-search label:first-child { grid-column: 1 / -1; }
+    }
+
     @media (prefers-reduced-motion: no-preference) {
       .hero-intro .hero-art {
         animation: artwork-arrive 640ms cubic-bezier(.22, .77, .26, 1) both;
@@ -403,7 +431,6 @@
       .page-width { width: calc(100% - 28px); }
       .topbar-inner { min-height: 65px; }
       .topbar nav { gap: 0; }
-      .topbar .browse { display: none; }
       .topbar .outline { padding-inline: 10px; }
       #app { padding-block: 21px 35px; }
       .hero { grid-template-columns: 1fr; min-height: 0; border-radius: 23px; }
@@ -453,8 +480,10 @@
       <button type="button" class="brand" data-action="home" aria-label="QuizPop home">
         <span class="brand-mark" aria-hidden="true">✦</span>QuizPop
       </button>
-      <nav aria-label="QuizPop">
-        <button type="button" class="button browse" data-action="browse">Solo quizzes</button>
+      <nav class="site-nav" aria-label="QuizPop">
+        <button type="button" class="button" data-action="home">Home</button>
+        <button type="button" class="button" data-action="library">Quiz Library</button>
+        <button type="button" class="button" data-action="bank">Question Bank</button>
         <button type="button" class="button outline" data-action="build"><span class="icon-plus" aria-hidden="true">+</span> Create a quiz</button>
       </nav>
     </div>
@@ -469,36 +498,23 @@
     const defaultQuestionSeconds = 20;
     const builtInQuizzes = [
       {
-        id: "quick", theme: "mix", icon: "✦", title: "Quick Mix",
-        description: "A little bit of everything.",
+        id: "mencius", theme: "words", icon: "文", title: "《得道多助，失道寡助》",
+        description: "孟子文言文阅读 · 词义、翻译、论证与主旨",
         questions: [
-          ["Which ocean is the largest?", ["Atlantic Ocean", "Pacific Ocean", "Indian Ocean", "Arctic Ocean"], 1, "The Pacific covers more of Earth’s surface than any other ocean."],
-          ["How many sides does a hexagon have?", ["Five", "Seven", "Eight", "Six"], 3, "The prefix ‘hexa-’ means six."],
-          ["Which instrument usually has 88 keys?", ["Piano", "Violin", "Trumpet", "Flute"], 0, "A standard modern piano has 52 white keys and 36 black keys."],
-          ["Which country is home to the Great Pyramid of Giza?", ["Greece", "Mexico", "Egypt", "India"], 2, "The Great Pyramid stands on the Giza Plateau near Cairo."],
-          ["What is the main ingredient in guacamole?", ["Cucumber", "Avocado", "Lettuce", "Spinach"], 1, "Guacamole is made with mashed avocado."]
-        ]
-      },
-      {
-        id: "science", theme: "science", icon: "⚛", title: "Science Sparks",
-        description: "Space, matter, and the natural world.",
-        questions: [
-          ["Which planet is known as the Red Planet?", ["Mars", "Venus", "Jupiter", "Mercury"], 0, "Iron oxide in the dust gives Mars its reddish color."],
-          ["What gas do plants take in for photosynthesis?", ["Oxygen", "Helium", "Hydrogen", "Carbon dioxide"], 3, "Plants use carbon dioxide and water, with energy from light, to make sugars."],
-          ["What is the name for water turning from a liquid into a gas at its surface?", ["Condensation", "Evaporation", "Precipitation", "Freezing"], 1, "During evaporation, water molecules escape from the surface into the air."],
-          ["Which part of the body pumps blood?", ["Lungs", "Stomach", "Heart", "Brain"], 2, "The heart contracts to move blood through the circulatory system."],
-          ["At standard atmospheric pressure, at what temperature does pure water freeze?", ["0°C", "10°C", "32°C", "100°C"], 0, "Pure water freezes at 0°C, which is 32°F."]
-        ]
-      },
-      {
-        id: "words", theme: "words", icon: "Aa", title: "Word Play",
-        description: "Find the meaning, rhyme, or missing word.",
-        questions: [
-          ["Which word means almost the same as ‘rapid’?", ["Quiet", "Careful", "Fast", "Late"], 2, "‘Rapid’ describes something that moves or happens quickly."],
-          ["Which word rhymes with ‘bright’?", ["Brought", "Flight", "Brick", "Bread"], 1, "‘Bright’ and ‘flight’ end with the same sound."],
-          ["Which word is the past tense of ‘bring’?", ["Bringed", "Bringing", "Brings", "Brought"], 3, "‘Bring’ has an irregular past tense, ‘brought.’"],
-          ["Which word is an adjective in ‘The curious fox ran’?", ["Curious", "Fox", "Ran", "The"], 0, "‘Curious’ describes the fox, so it is an adjective."],
-          ["Which word is spelled correctly?", ["Neccessary", "Necesary", "Necessary", "Neccesary"], 2, "‘Necessary’ is spelled with one c and two s’s."]
+          ["本文开头提出了怎样的观点？",["天时比地利重要，地利比人和重要","天时不如地利，地利不如人和","有地利便一定能够取胜","战争的胜负只取决于兵器"],1,"首句层层比较天时、地利与人和，确立了人和最重要的观点。",20],
+          ["“三里之城，七里之郭”中的“郭”指什么？",["护城河","内城的城墙","外城","驻军的营地"],2,"古代城邑往往有内外两重城墙，内为城，外为郭。",20],
+          ["“环而攻之而不胜”的例子说明了什么？",["即使占有天时，也可能因对方占有地利而不能取胜","只要围城，攻方就一定能取胜","防守一方的胜利完全依靠人和","城墙低矮是进攻失败的原因"],0,"文中指出围攻的一方必有得天时的机会，却仍未取胜，借此说明天时不如地利。",30],
+          ["“城非不高也，池非不深也”中的“池”指什么？",["水井","城内的池塘","湖泊","护城河"],3,"这里的“池”是城墙外用来防守的护城河。",20],
+          ["下列对“兵革非不坚利也，米粟非不多也”的理解，哪一项正确？",["士兵不强壮，粮食也不足","武器和甲胄并非不坚固锋利，粮食也并非不充足","士兵虽多，却缺少锋利的武器","兵器锋利，但战事已经耗尽粮食"],1,"“兵革”指武器和甲胄，“米粟”泛指粮食。多个双重否定强调守城条件充足。",30],
+          ["“委而去之”的意思是什么？",["接受委任，前往守城","命令士兵留在城中","放弃城池，离开那里","把城池交给盟友防守"],2,"“委”是放弃，“去”是离开。这里指守城者弃城而逃。",20],
+          ["城防坚固、武器精良、粮食充足，却仍然“委而去之”。作者借此说明什么？",["地利不如人和","天时足以弥补地利的不足","坚固的城墙会削弱战斗力","只要粮食充足就能守城"],0,"守方拥有多种有利条件却弃城，突出团结和支持比地利更重要。",25],
+          ["“域民不以封疆之界”的意思最接近哪一项？",["治理民众必须先扩张疆土","防御敌人完全依靠边界","民众只能住在边界附近","使百姓留在本国，不能只靠划定疆界"],3,"这句话与“固国”“威天下”并列，指出疆界等外在条件不能代替人心的支持。",30],
+          ["“域民不以……，固国不以……，威天下不以……”主要运用了哪种修辞手法？",["比喻","排比","反问","夸张"],1,"三个结构相近的句子并列，从安民、固国到威天下，增强了论证的气势。",20],
+          ["文中“得道者多助”的“道”主要指什么？",["行军时选择的道路","修身时学习的知识","合乎道义的政治主张与做法","运用兵器的技巧"],2,"“得道”指施行合乎道义、能赢得人心的政治，不能理解为得到一条道路。",25],
+          ["“亲戚畔之”的“畔”在这里是什么意思？",["背叛","靠近","赞同","等待"],0,"“畔”同“叛”，这里指亲属也背离失道的人。",20],
+          ["“寡助之至，亲戚畔之；多助之至，天下顺之”写出了怎样的对比？",["山川险要与兵器锋利的对比","进攻一方与守城一方地形的对比","得天时与失天时的对比","失道者众叛亲离与得道者获得广泛支持的对比"],3,"作者把支持极少和支持极多的结果并列，具体说明得道与失道的不同后果。",25],
+          ["“故君子有不战，战必胜矣”中的“战必胜”依据是什么？",["得道者必有比对手更坚固的城池","得道者得到天下人的支持，而失道者连亲属也背离","君子总能挑选最有利的天气","得道者可以靠兵器威服天下"],1,"结尾紧承“以天下之所顺，攻亲戚之所畔”，以人心向背说明取胜的依据。",30],
+          ["下列哪一项最准确地概括了本文的论证思路？",["先叙述历史事件，再介绍守城方法","先论述治国之道，再总结地形的重要性","先提出人和最重要，再用攻守实例论证，最后推及治国与得道","先比较兵器和粮食，再主张凡事都不应交战"],2,"文章从天时、地利、人和的比较出发，用攻守实例论证，再把人和推及施政与人心向背。",35]
         ]
       }
     ].map(quiz => ({ ...quiz, questions: quiz.questions.map(questionWithTime) }));
@@ -518,6 +534,9 @@
     let game = null;
     let timerId = 0;
     let editorId = null;
+    let libraryKey;
+    let bankView;
+    const libraryQuizzes = new Map();
     let nextEditorRow = 0;
     let roomForm = null;
     let roomView = null;
@@ -609,6 +628,7 @@
       stopClock();
       game = null;
       editorId = null;
+      highlightNav("home");
       app.innerHTML = `
         <section class="hero" aria-labelledby="welcome">
           <div class="hero-copy">
@@ -642,7 +662,7 @@
     }
 
     function findQuiz(id) {
-      return builtInQuizzes.find(item => item.id === id) || customQuizzes.find(item => item.id === id);
+      return libraryQuizzes.get(id) || builtInQuizzes.find(item => item.id === id) || customQuizzes.find(item => item.id === id);
     }
 
     function startQuiz(id) {
@@ -792,12 +812,233 @@
       moveTo("#result-title");
     }
 
-    function showBuilder(id) {
+    function libraryToken() {
+      const storage = "quizpop.library.key";
+      if (libraryKey) return libraryKey;
+      try {
+        const saved = localStorage.getItem(storage);
+        if (/^[a-f0-9]{64}$/.test(saved || "")) libraryKey = saved;
+      } catch {}
+      if (!libraryKey) libraryKey = Array.from(crypto.getRandomValues(new Uint8Array(32)), b => b.toString(16).padStart(2, "0")).join("");
+      try { localStorage.setItem(storage, libraryKey); } catch {}
+      return libraryKey;
+    }
+
+    function libraryRequest(path, data, method) {
+      return requestApi("/api/library" + path, libraryToken(), data, method);
+    }
+
+    const bankCategories = {
+      "math-functions": "数学函数 / Math functions",
+      "classical-chinese": "文言文 / Classical Chinese"
+    };
+
+    function highlightNav(action) {
+      for (const button of document.querySelectorAll(".site-nav button")) {
+        if (button.dataset.action === action) button.setAttribute("aria-current", "page");
+        else button.removeAttribute("aria-current");
+      }
+    }
+
+    async function showLibrary(notice = "") {
       stopRoomView();
       stopClock();
       game = null;
-      const quiz = customQuizzes.find(item => item.id === id);
+      highlightNav("library");
+      app.innerHTML = `
+        <section class="work-area" aria-labelledby="library-title">
+          <div class="screen-head">
+            <div>
+              <h1 id="library-title" class="screen-title" tabindex="-1">Quiz Library</h1>
+              <p class="screen-subtitle">Play or host a premade quiz, or save a set of your own.</p>
+            </div>
+            <div class="collection-actions">
+              <button type="button" class="button outline" data-action="bank">Browse question bank</button>
+              <button type="button" class="button primary" data-action="build">Create a quiz</button>
+            </div>
+          </div>
+          <p id="library-status" class="screen-subtitle" role="status"></p>
+          <div id="quiz-collections" class="quiz-collections"></div>
+          ${customQuizzes.length ? '<button type="button" class="button" data-action="library-sync">Sync saved quizzes</button>' : ""}
+        </section>`;
+      const status = app.querySelector("#library-status");
+      const list = app.querySelector("#quiz-collections");
+      status.textContent = "Loading quizzes…";
+      moveTo("#library-title");
+
+      let quizzes;
+      try {
+        quizzes = (await libraryRequest("")).quizzes;
+        if (list.isConnected) status.textContent = notice;
+      } catch (error) {
+        quizzes = [...builtInQuizzes, ...customQuizzes].map(quiz => ({
+          id: quiz.id, title: quiz.title, count: quiz.questions.length, sample: quiz.theme !== "custom"
+        }));
+        if (list.isConnected) status.textContent = "Showing quizzes available in this browser. " + error.message;
+      }
+      if (!list.isConnected) return;
+      list.innerHTML = quizzes.map(({ id, title, count, sample }) => `
+        <article class="builder-panel collection-card">
+          <div>
+            <span class="collection-kind">${sample ? "Premade quiz" : "My quiz"}</span>
+            <h2>${escapeHtml(title)}</h2>
+            <p>${count} ${count === 1 ? "question" : "questions"}</p>
+          </div>
+          <div class="collection-actions">
+            <button type="button" class="button primary" data-action="library-open" data-mode="play" data-id="${escapeHtml(id)}">Play</button>
+            <button type="button" class="button outline" data-action="library-open" data-mode="host" data-id="${escapeHtml(id)}">Host</button>
+            ${sample ? "" : `<button type="button" class="button" data-action="library-open" data-mode="edit" data-id="${escapeHtml(id)}">Edit</button>`}
+          </div>
+        </article>`).join("");
+    }
+
+    async function openLibraryQuiz(button) {
+      const id = button.dataset.id;
+      const status = app.querySelector("#library-status");
+      button.disabled = true;
+      try {
+        const record = await libraryRequest("/" + encodeURIComponent(id));
+        libraryQuizzes.set(id, {
+          ...record, theme: record.sample ? "words" : "custom",
+          questions: record.questions.map(questionWithTime)
+        });
+      } catch (error) {
+        if (!findQuiz(id)) {
+          if (status.isConnected) status.textContent = error.message;
+          return;
+        }
+      } finally {
+        if (button.isConnected) button.disabled = false;
+      }
+      if (!button.isConnected) return;
+      if (button.dataset.mode === "play") startQuiz(id);
+      else if (button.dataset.mode === "host") showRoomSetup("host", "", id);
+      else showBuilder(id);
+    }
+
+    async function syncSavedQuizzes(button) {
+      const status = app.querySelector("#library-status");
+      button.disabled = true;
+      status.textContent = "Saving quizzes to the library…";
+      let saved = 0;
+      try {
+        for (const quiz of customQuizzes) {
+          if (!button.isConnected) return;
+          await libraryRequest("", quiz);
+          saved++;
+        }
+        if (button.isConnected) void showLibrary(`${saved} ${saved === 1 ? "quiz" : "quizzes"} synced.`);
+      } catch (error) {
+        if (button.isConnected) status.textContent = error.message;
+      } finally {
+        if (button.isConnected) button.disabled = false;
+      }
+    }
+
+    function showBank() {
+      stopRoomView();
+      stopClock();
+      game = null;
+      highlightNav("bank");
+      app.innerHTML = `
+        <section class="work-area" aria-labelledby="bank-title">
+          <div class="screen-head">
+            <div>
+              <h1 id="bank-title" class="screen-title" tabindex="-1">Question Bank</h1>
+              <p class="screen-subtitle">Find preset questions and select the ones you want in your quiz.</p>
+            </div>
+          </div>
+          <form id="bank-search" class="bank-search">
+            <label class="field">Category
+              <select name="category">
+                <option value="">All categories</option>
+                ${Object.entries(bankCategories).map(([value,label]) => `<option value="${value}">${label}</option>`).join("")}
+              </select>
+            </label>
+            <label class="field">Search questions
+              <input type="search" name="query" maxlength="140" placeholder="例如 定义域、二次函数、人和">
+            </label>
+            <button type="submit" class="button primary">Search</button>
+          </form>
+          <div class="library-selection">
+            <p id="bank-selected" aria-live="polite"></p>
+            <button type="button" class="button outline" data-action="bank-build" disabled>Create quiz with selected</button>
+          </div>
+          <p id="bank-status" class="screen-subtitle" role="status"></p>
+          <ol id="bank-results" class="library-results"></ol>
+          <div class="screen-head library-pages" id="bank-pages" hidden>
+            <button type="button" class="button outline" data-action="bank-page" data-step="-1">Previous</button>
+            <span id="bank-page-label"></span>
+            <button type="button" class="button outline" data-action="bank-page" data-step="1">Next</button>
+          </div>
+        </section>`;
+      const view = { form: app.querySelector("#bank-search"), selected: new Map(), records: [], query: "", category: "", page: 1, request: 0 };
+      bankView = view;
+      updateBankSelection(view);
+      void loadBank(view, "", "", 1);
+      moveTo("#bank-title");
+    }
+
+    function updateBankSelection(view) {
+      const count = view.selected.size;
+      app.querySelector("#bank-selected").textContent = `${count} of ${maxQuestions} selected`;
+      app.querySelector("[data-action='bank-build']").disabled = count === 0;
+      for (const input of app.querySelectorAll("[data-bank-id]")) input.disabled = !input.checked && count >= maxQuestions;
+    }
+
+    async function loadBank(view, query, category, page) {
+      const request = ++view.request;
+      view.query = query;
+      view.category = category;
+      const status = app.querySelector("#bank-status");
+      const results = app.querySelector("#bank-results");
+      const pages = app.querySelector("#bank-pages");
+      status.textContent = "Loading questions…";
+      results.replaceChildren();
+      pages.hidden = true;
+      try {
+        const params = new URLSearchParams({ q: query, category, page });
+        const data = await requestApi("/api/bank?" + params, libraryToken());
+        if (!view.form.isConnected || request !== view.request) return;
+        view.page = data.page;
+        view.records = data.questions;
+        status.textContent = data.questions.length ? "" : "No preset questions match. Try another keyword or category.";
+        results.innerHTML = data.questions.map(({ id, topic, question, sourceTitle, sourceUrl }) => {
+          const [prompt, options, correct, explanation, seconds] = question;
+          const source = sourceUrl
+            ? `<a href="${escapeHtml(sourceUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(sourceTitle)}</a>`
+            : escapeHtml(sourceTitle);
+          return `
+            <li class="builder-panel library-record">
+              <details>
+                <summary>${escapeHtml(prompt)}</summary>
+                <ol type="A">${options.map((option,index) => `<li>${escapeHtml(option)}${index === correct ? ' <strong>✓ Correct</strong>' : ""}</li>`).join("")}</ol>
+                ${explanation ? `<p>${escapeHtml(explanation)}</p>` : ""}
+                <p class="bank-source">${source}</p>
+              </details>
+              <div class="library-record-footer">
+                <span>${escapeHtml(topic)} · ${seconds}s</span>
+                <label><input type="checkbox" data-bank-id="${escapeHtml(id)}" ${view.selected.has(id) ? "checked" : ""}> Select<span class="visually-hidden"> ${escapeHtml(prompt)}</span></label>
+              </div>
+            </li>`;
+        }).join("");
+        pages.hidden = data.page === 1 && !data.hasNext;
+        pages.querySelector("[data-step='-1']").disabled = data.page === 1;
+        pages.querySelector("[data-step='1']").disabled = !data.hasNext;
+        app.querySelector("#bank-page-label").textContent = `Page ${data.page}`;
+        updateBankSelection(view);
+      } catch (error) {
+        if (view.form.isConnected && request === view.request) status.textContent = error.message;
+      }
+    }
+
+    function showBuilder(id, draft = {}) {
+      stopRoomView();
+      stopClock();
+      game = null;
+      const quiz = id?.startsWith("custom-") ? findQuiz(id) : null;
       editorId = quiz?.id ?? null;
+      highlightNav("build");
       nextEditorRow = 0;
 
       app.innerHTML = `
@@ -805,13 +1046,13 @@
           <div class="screen-head">
             <div>
               <h1 id="builder-title" class="screen-title" tabindex="-1">${quiz ? "Edit quiz" : "Create a quiz"}</h1>
-              <p class="screen-subtitle">Write four choices, mark the correct answer, and set a time limit for each question. Quizzes are saved in this browser.</p>
+              <p class="screen-subtitle">Write four choices, mark the correct answer, and set a time limit for each question.</p>
             </div>
           </div>
           <form id="quiz-form">
             <div class="builder-panel">
               <label class="field">Quiz title
-                <input name="title" placeholder="e.g. Friday review" maxlength="70" value="${escapeHtml(quiz?.title ?? "")}" required>
+                <input name="title" placeholder="e.g. Friday review" maxlength="70" value="${escapeHtml(quiz?.title ?? draft.title ?? "")}" required>
               </label>
             </div>
             <div id="editor-questions"></div>
@@ -820,13 +1061,13 @@
               <button type="button" class="button outline" data-action="add-question"><span aria-hidden="true">+</span> Add question</button>
               <div>
                 ${quiz ? `<button type="button" class="button danger" data-action="delete-quiz">Delete quiz</button>` : ""}
-                <button type="button" class="button" data-action="home">Cancel</button>
+                <button type="button" class="button" data-action="library">Cancel</button>
                 <button type="submit" class="button primary">Save quiz</button>
               </div>
             </div>
           </form>
         </section>`;
-      const questions = quiz?.questions ?? [["", ["", "", "", ""], 0, ""]];
+      const questions = quiz?.questions ?? draft.questions ?? [["", ["", "", "", ""], 0, ""]];
       questions.forEach(question => addEditorQuestion(question, false));
       moveTo("#builder-title");
     }
@@ -887,7 +1128,8 @@
       const addButton = app.querySelector("[data-action='add-question']");
       addButton.disabled = rows.length >= maxQuestions;
       addButton.lastChild.textContent = addButton.disabled ? ` ${maxQuestions}-question limit` : " Add question";
-      app.querySelector("#quiz-form button[type='submit']").disabled = rows.some(row => row.hasAttribute("data-image-loading"));
+      const form = app.querySelector("#quiz-form");
+      form.querySelector("button[type=submit]").disabled = !!form.dataset.saving || rows.some(row => row.hasAttribute("data-image-loading"));
     }
 
     function validImage(source) {
@@ -965,7 +1207,8 @@
       }
     }
 
-    function saveQuiz(form) {
+    async function saveQuiz(form) {
+      if (form.dataset.saving) return;
       const fields = form.querySelectorAll("[required]:not([type='radio'])");
       const blank = [...fields].find(field => !field.value.trim());
       if (blank) {
@@ -992,13 +1235,46 @@
         ])
       };
 
-      if (editorId) {
-        customQuizzes = customQuizzes.map(item => item.id === editorId ? quiz : item);
+      form.dataset.saving = "true";
+      const submit = form.querySelector("button[type=submit]");
+      submit.disabled = true;
+
+      if (customQuizzes.some(item => item.id === quiz.id)) customQuizzes = customQuizzes.map(item => item.id === quiz.id ? quiz : item);
+      else customQuizzes.push(quiz);
+      libraryQuizzes.set(quiz.id, quiz);
+      const localError = persistQuizzes();
+      let libraryError;
+      try { await libraryRequest("", quiz); } catch (error) { libraryError = error.message; }
+      if (!form.isConnected) return;
+
+      if (!libraryError) {
+        void showLibrary("“" + quiz.title + "” was saved to your quiz library.");
       } else {
-        customQuizzes.push(quiz);
+        const message = [localError || "“" + quiz.title + "” is ready to play."];
+        if (location.protocol !== "file:") message.push("Library sync failed. Use Sync saved quizzes in the Quiz Library to retry.");
+        showHome(message.join(" "), false);
+        app.querySelector("#my-quizzes-title").focus();
       }
-      showHome(persistQuizzes() || `“${quiz.title}” is ready to play.`, false);
-      app.querySelector("#my-quizzes-title").focus();
+    }
+
+    async function deleteQuiz(button) {
+      const quiz = findQuiz(editorId);
+      if (!quiz || !window.confirm("Delete “" + quiz.title + "”?")) return;
+      button.disabled = true;
+      try {
+        if (location.protocol !== "file:") await libraryRequest("/" + encodeURIComponent(quiz.id), undefined, "DELETE");
+        customQuizzes = customQuizzes.filter(item => item.id !== quiz.id);
+        libraryQuizzes.delete(quiz.id);
+        const localError = persistQuizzes();
+        if (button.isConnected) void showLibrary(localError || "“" + quiz.title + "” was deleted.");
+      } catch (error) {
+        if (button.isConnected) {
+          const message = app.querySelector("#editor-message");
+          message.hidden = false;
+          message.textContent = error.message;
+          button.disabled = false;
+        }
+      }
     }
 
     function restoreRoom() {
@@ -1025,7 +1301,7 @@
       roomView = null;
     }
 
-    function showRoomSetup(role, code = "") {
+    function showRoomSetup(role, code = "", selectedQuiz = "") {
       stopRoomView();
       stopClock();
       game = null;
@@ -1040,7 +1316,7 @@
             ${hosting ? `
               <label class="field">Quiz
                 <select name="quiz">
-                  ${[...builtInQuizzes, ...customQuizzes].map(quiz => `<option value="${escapeHtml(quiz.id)}">${escapeHtml(quiz.title)}</option>`).join("")}
+                  ${[...new Map([...builtInQuizzes, ...customQuizzes, ...libraryQuizzes.values()].map(quiz => [quiz.id, quiz])).values()].map(quiz => `<option value="${escapeHtml(quiz.id)}" ${quiz.id === selectedQuiz ? "selected" : ""}>${escapeHtml(quiz.title)}</option>`).join("")}
                 </select>
               </label>` : `
               <label class="field">Room code
@@ -1059,25 +1335,28 @@
       moveTo("#room-heading");
     }
 
-    async function roomRequest(path, token, data) {
-      if (!roomApi || location.protocol === "file:") throw new Error("Open the hosted QuizPop site or run the local server to play a live quiz.");
+    function roomRequest(path, token, data) {
+      return requestApi("/api/rooms" + path, token, data);
+    }
+
+    async function requestApi(path, token, data, method = data === undefined ? "GET" : "POST") {
+      if (!roomApi || location.protocol === "file:") throw new Error("Open the hosted QuizPop site or run the local server to use online features.");
       const headers = { Authorization: `Bearer ${token}` };
-      const options = { headers, cache: "no-store", signal: AbortSignal.timeout(path === "" ? 20000 : 8000) };
+      const options = { method, headers, cache: "no-store", signal: AbortSignal.timeout(data === undefined ? 8000 : 20000) };
       if (data !== undefined) {
         headers["Content-Type"] = "application/json";
-        options.method = "POST";
         options.body = JSON.stringify(data);
       }
       let response;
       let payload;
       try {
-        response = await fetch(`${roomApi}/api/rooms${path}`, options);
+        response = await fetch(`${roomApi}${path}`, options);
         payload = await response.json();
       } catch {
-        throw new Error("Couldn’t reach the room service. Check your connection and try again.");
+        throw new Error("Couldn’t reach QuizPop. Check your connection and try again.");
       }
       if (!response.ok) {
-        const error = new Error(payload.error || "The room service is unavailable. Try again.");
+        const error = new Error(payload.error || "QuizPop is unavailable. Try again.");
         error.status = response.status;
         throw error;
       }
@@ -1476,6 +1755,27 @@
             showQuestion();
           }
           break;
+        case "library":
+          void showLibrary();
+          break;
+        case "library-open":
+          void openLibraryQuiz(button);
+          break;
+        case "library-sync":
+          void syncSavedQuizzes(button);
+          break;
+        case "bank":
+          showBank();
+          break;
+        case "bank-build": {
+          const selected = [...bankView.selected.values()];
+          const title = selected.every(record => record.category === "math-functions") ? "函数练习" : "题库练习";
+          showBuilder(null, { title, questions: selected.map(record => record.question) });
+          break;
+        }
+        case "bank-page":
+          void loadBank(bankView, bankView.query, bankView.category, bankView.page + Number(button.dataset.step));
+          break;
         case "build":
           showBuilder();
           break;
@@ -1501,26 +1801,35 @@
           adjacent.querySelector("[data-field='prompt']").focus();
           break;
         }
-        case "delete-quiz": {
-          const quiz = customQuizzes.find(item => item.id === editorId);
-          if (!quiz || !window.confirm(`Delete “${quiz.title}” from this browser?`)) break;
-          customQuizzes = customQuizzes.filter(item => item.id !== editorId);
-          showHome(persistQuizzes() || `“${quiz.title}” was deleted.`);
+        case "delete-quiz":
+          void deleteQuiz(button);
           break;
-        }
       }
     });
 
     app.addEventListener("change", event => {
       const input = event.target;
       if (input.id === "timed-mode") timed = input.checked;
+      if (input.name === "category" && input.form?.id === "bank-search") {
+        void loadBank(bankView, input.form.elements.query.value.trim(), input.value, 1);
+      }
+      if (input.dataset.bankId) {
+        const id = input.dataset.bankId;
+        if (input.checked) bankView.selected.set(id, bankView.records.find(record => record.id === id));
+        else bankView.selected.delete(id);
+        updateBankSelection(bankView);
+      }
       if (input.dataset.field === "image-file") void uploadQuestionImage(input);
     });
 
     app.addEventListener("submit", event => {
       if (event.target.id === "quiz-form") {
         event.preventDefault();
-        if (!event.target.querySelector("[data-image-loading]")) saveQuiz(event.target);
+        if (!event.target.querySelector("[data-image-loading]")) void saveQuiz(event.target);
+      } else if (event.target.id === "bank-search") {
+        event.preventDefault();
+        const fields = event.target.elements;
+        void loadBank(bankView, fields.query.value.trim(), fields.category.value, 1);
       } else if (event.target.id === "room-form") {
         event.preventDefault();
         void submitRoomForm(event.target);
