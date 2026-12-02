@@ -8,8 +8,8 @@
   <meta name="commons-board-api" content="https://quizpop-rooms.buddingbeaver1.chatgpt.site">
   <meta name="description" content="Share notes, images, and links on a board with your class.">
   <title>Idea Board | Classroom Commons</title>
-  <link rel="stylesheet" href="commons.css">
-  <script src="board.js" defer></script>
+  <link rel="stylesheet" href="commons.css?v=threads">
+  <script src="board.js?v=threads" defer></script>
 </head>
 <body class="commons-page board-page">
   <header class="commons-header">
@@ -61,7 +61,7 @@
         </div>
         <div class="board-actions">
           <button id="share-board" type="button" class="commons-button commons-button-outline">Share board</button>
-          <button id="new-post" type="button" class="commons-button">Add a post</button>
+          <button id="new-post" type="button" class="commons-button">New post</button>
         </div>
       </div>
       <div class="board-toolbar">
@@ -76,7 +76,8 @@
 
   <dialog id="post-dialog" class="commons-dialog" aria-labelledby="post-title">
     <form id="create-post" class="dialog-form">
-      <div class="dialog-heading"><h2 id="post-title">Add a post</h2><button class="close-dialog" type="button" data-close aria-label="Close">×</button></div>
+      <div class="dialog-heading"><h2 id="post-title">New post</h2><button class="close-dialog" type="button" data-close aria-label="Close">×</button></div>
+      <p id="reply-context" class="reply-context" hidden></p>
       <label for="post-name">Title</label>
       <input id="post-name" name="title" maxlength="100" required>
       <label for="post-note">Note <small>(optional)</small></label>
@@ -90,7 +91,7 @@
         <div><label for="post-color">Card color</label><select id="post-color" name="color"><option value="yellow">Yellow</option><option value="mint">Mint</option><option value="lilac">Lilac</option><option value="peach">Peach</option><option value="white">White</option></select></div>
       </div>
       <p id="post-error" class="form-error" role="alert" hidden></p>
-      <div class="dialog-actions"><button type="button" class="commons-button commons-button-outline" data-close>Cancel</button><button type="submit" class="commons-button">Publish post</button></div>
+      <div class="dialog-actions"><button type="button" class="commons-button commons-button-outline" data-close>Cancel</button><button id="publish-post" type="submit" class="commons-button">Publish post</button></div>
     </form>
   </dialog>
   <dialog id="share-dialog" class="commons-dialog" aria-labelledby="share-title">
