@@ -22,6 +22,20 @@
       "when": 1796169600000,
       "tag": "0002_idea_boards",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1796169600001,
+      "tag": "0003_question_library",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1796169600002,
+      "tag": "0004_preset_questions",
+      "breakpoints": true
     }
   ]
 }

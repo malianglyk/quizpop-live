@@ -25,3 +25,13 @@ GitHub Pages serves the static files in `dist/`. A separate Cloudflare Worker wi
 To deploy the room service, apply the SQL migration in `room-service/drizzle/` to D1, bind the database as `DB`, and deploy `room-service/worker.mjs`. Run `node room-service/build.mjs` to produce the Worker entrypoint used by Sites.
 
 Custom quizzes are saved in the browser. When one is hosted, the room service stores a copy for that session. Players join with a nickname and room code.
+
+## Quiz Library and Question Bank
+
+Use **Home** to return to the welcome page. **Quiz Library** lists complete quizzes. Play or host the 14-question set on 《得道多助，失道寡助》, or create and save a set of your own. Older quizzes saved in this browser can be added with **Sync saved quizzes**.
+
+**Question Bank** contains individual presets for classical Chinese and math functions. Filter by category and enter a keyword such as 定义域 or quadratic. Select questions across searches, choose **Create quiz with selected**, and edit the set before saving it into the Quiz Library.
+
+The 24 math presets are original Chinese multiple-choice exercises based on topics and exercise types in OpenStax's *Algebra and Trigonometry 2e*. See the [functions review](https://openstax.org/books/algebra-and-trigonometry-2e/pages/3-review-exercises), [linear functions review](https://openstax.org/books/algebra-and-trigonometry-2e/pages/4-review-exercises), and [quadratic functions lesson](https://openstax.org/books/algebra-and-trigonometry-2e/pages/5-1-quadratic-functions). Links appear on the corresponding questions.
+
+Saved sets are private to the browser that saved them. Set QUIZPOP_DB_PATH to a SQLite file before running the local server to preserve sets across restarts.
