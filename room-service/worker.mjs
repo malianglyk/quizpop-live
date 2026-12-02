@@ -338,31 +338,64 @@ async function submitAnswer(db, room, key, data, receivedAt) {
   return { accepted: true };
 }
 
-const libraryPageSize = 16;
+const bankPageSize = 12;
 
 function librarySearchText(value) {
   return value.normalize("NFKC").toLowerCase().trim();
 }
 
-async function searchLibrary(db, owner, params) {
+async function listQuizLibrary(db, owner) {
+  const quizzes = await list(db, `
+    SELECT collection_id AS id, collection_title AS title, COUNT(*) AS count, owner_key = '' AS sample
+    FROM library_questions
+    WHERE owner_key IN ('', ?)
+    GROUP BY owner_key, collection_id, collection_title
+    ORDER BY sample DESC, MAX(updated_at) DESC, collection_id
+  `, owner);
+  return { quizzes };
+}
+
+async function readLibraryQuiz(db, owner, id) {
+  const rows = await list(db, `
+    SELECT collection_title AS title, question, owner_key = '' AS sample
+    FROM library_questions
+    WHERE owner_key IN ('', ?) AND collection_id = ?
+    ORDER BY position
+  `, owner, id);
+  if (!rows.length) throw new ApiError(404, "Quiz not found in your library.");
+  return { id, title: rows[0].title, sample: !!rows[0].sample, questions: rows.map(row => JSON.parse(row.question)) };
+}
+
+async function searchQuestionBank(db, params) {
+  const category = params.get("category") || "";
+  if (!["", "math-functions", "classical-chinese"].includes(category)) throw new ApiError(400, "Choose a question category.");
   const terms = librarySearchText((params.get("q") || "").slice(0, 140)).split(/\s+/).filter(Boolean).slice(0, 8);
   const requested = Number(params.get("page"));
   const page = Number.isSafeInteger(requested) ? Math.max(1, Math.min(10000, requested)) : 1;
   const matches = terms.map(() => "AND instr(search_text, ?) > 0").join(" ");
   const rows = await list(db, `
-    SELECT owner_key = '' AS sample, collection_id, position, collection_title, question
-    FROM library_questions
-    WHERE owner_key IN ('', ?) ${matches}
-    ORDER BY sample DESC, updated_at DESC, collection_id, position
+    SELECT id, category, topic, question, source_title, source_url FROM (
+      SELECT id, category, topic, question, search_text, source_title, source_url
+      FROM preset_questions
+      UNION ALL
+      SELECT printf('mencius-%02d', position + 1), 'classical-chinese',
+        CASE WHEN position IN (1,3,10) THEN '词义'
+             WHEN position IN (4,5,7) THEN '文句翻译'
+             ELSE '篇章理解' END,
+        question, search_text || ' classical chinese 文言文阅读 词义 翻译 主旨 论证',
+        collection_title, NULL
+      FROM library_questions
+      WHERE owner_key = '' AND collection_id = 'mencius'
+    )
+    WHERE (? = '' OR category = ?) ${matches}
+    ORDER BY category = 'math-functions' DESC, id
     LIMIT ? OFFSET ?
-  `, owner, ...terms, libraryPageSize + 1, (page - 1) * libraryPageSize);
+  `, category, category, ...terms, bankPageSize + 1, (page - 1) * bankPageSize);
   return {
-    page,
-    hasNext: rows.length > libraryPageSize,
-    questions: rows.slice(0, libraryPageSize).map(row => ({
-      id: (row.sample ? "sample:" : "mine:") + row.collection_id + ":" + row.position,
-      title: row.collection_title,
-      question: JSON.parse(row.question)
+    page, hasNext: rows.length > bankPageSize,
+    questions: rows.slice(0, bankPageSize).map(item => ({
+      id: item.id, category: item.category, topic: item.topic, question: JSON.parse(item.question),
+      sourceTitle: item.source_title, sourceUrl: item.source_url
     }))
   };
 }
@@ -393,7 +426,16 @@ async function route(request, db, path, receivedAt) {
   if (path === "/api/library" && (request.method === "GET" || request.method === "POST")) {
     const owner = await getKey(request);
     if (request.method === "POST") return saveToLibrary(db, owner, await readJson(request, maxRoomBytes));
-    return searchLibrary(db, owner, new URL(request.url).searchParams);
+    return listQuizLibrary(db, owner);
+  }
+  const quizPath = /^\/api\/library\/(mencius|custom-[a-z0-9-]{1,90})$/i.exec(path);
+  if (quizPath && request.method === "GET") return readLibraryQuiz(db, await getKey(request), quizPath[1]);
+  if (quizPath && quizPath[1].startsWith("custom-") && request.method === "DELETE") {
+    await change(db, "DELETE FROM library_questions WHERE owner_key = ? AND collection_id = ?", await getKey(request), quizPath[1]);
+    return { deleted: true };
+  }
+  if (path === "/api/bank" && request.method === "GET") {
+    return searchQuestionBank(db, new URL(request.url).searchParams);
   }
   if (path === "/api/health" && request.method === "GET") {
     await select(db, "SELECT code FROM rooms LIMIT 1");
@@ -441,7 +483,7 @@ export default {
     }
     if (origin) headers.set("Access-Control-Allow-Origin", origin);
     if (request.method === "OPTIONS") {
-      headers.set("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+      headers.set("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS");
       headers.set("Access-Control-Allow-Headers", "Authorization, Content-Type");
       headers.set("Access-Control-Max-Age", "3600");
       return new Response(null, { status: 204, headers });

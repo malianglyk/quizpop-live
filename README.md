@@ -24,8 +24,12 @@ To deploy the room service, apply the SQL migration in `room-service/drizzle/` t
 
 Custom quizzes are saved in the browser. When one is hosted, the room service stores a copy for that session. Players join with a nickname and room code.
 
-## Question library
+## Quiz Library and Question Bank
 
-The 14-question classical Chinese collection covers 得道多助，失道寡助. Open **Question library** to search, create a question, or select up to 20 questions for a new quiz. Quiz questions are copied to the library on save. Use **Sync saved quizzes** to add older quizzes from this browser.
+Use **Home** to return to the welcome page. **Quiz Library** lists complete quizzes. Play or host the 14-question set on 《得道多助，失道寡助》, or create and save a set of your own. Older quizzes saved in this browser can be added with **Sync saved quizzes**.
 
-Your saved library questions are private to this browser. Set QUIZPOP_DB_PATH to a SQLite file before running the local server if you want it to remember questions after a restart.
+**Question Bank** contains individual presets for classical Chinese and math functions. Filter by category and enter a keyword such as 定义域 or quadratic. Select questions across searches, choose **Create quiz with selected**, and edit the set before saving it into the Quiz Library.
+
+The 24 math presets are original Chinese multiple-choice exercises based on topics and exercise types in OpenStax's *Algebra and Trigonometry 2e*. See the [functions review](https://openstax.org/books/algebra-and-trigonometry-2e/pages/3-review-exercises), [linear functions review](https://openstax.org/books/algebra-and-trigonometry-2e/pages/4-review-exercises), and [quadratic functions lesson](https://openstax.org/books/algebra-and-trigonometry-2e/pages/5-1-quadratic-functions). Links appear on the corresponding questions.
+
+Saved sets are private to the browser that saved them. Set QUIZPOP_DB_PATH to a SQLite file before running the local server to preserve sets across restarts.
